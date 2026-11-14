@@ -21,6 +21,6 @@
     "noUncheckedIndexedAccess": true,
     "noEmitOnError": true
   },
-  "include": ["src"],
+  "include": ["src", "src/test-notification-service.ts"],
   "exclude": ["node_modules", "dist"]
 }
