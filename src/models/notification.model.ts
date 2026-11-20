@@ -9,7 +9,7 @@ type NotificationStatus =
   | "delivered"
   | "failed";
 
-interface INotification {
+export interface INotification {
   userId: Types.ObjectId;
   recipient: string;
   channel: NotificationChannel;

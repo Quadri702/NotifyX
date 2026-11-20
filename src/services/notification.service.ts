@@ -1,6 +1,14 @@
 import { Types } from "mongoose";
+import type { INotification } from "../models/notification.model.js";
 import Notification from "../models/notification.model.js";
 import AppError from "../utils/app-error.js";
+
+type NotificationStatus =
+  | "pending"
+  | "processing"
+  | "sent"
+  | "delivered"
+  | "failed";
 
 type NotificationChannel = "email" | "sms" | "push" | "in-app";
 
@@ -28,12 +36,31 @@ export const createNotificationService = async (
   return notification;
 };
 
-export const getUserNotificationsService = async (userId: Types.ObjectId) => {
-  const notifications = await Notification.find({
-    userId,
-  }).sort({ createdAt: -1 });
+export const getUserNotificationsService = async (
+  userId: Types.ObjectId,
+  page: number,
+  limit: number,
+  status?: NotificationStatus,
+  channel?: NotificationChannel,
+) => {
+  const skip = (page - 1) * limit;
 
-  return notifications;
+  const filter = {
+    userId,
+    ...(status && { status }),
+    ...(channel && { channel }),
+  };
+
+  const [notifications, total] = await Promise.all([
+    Notification.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+
+    Notification.countDocuments(filter),
+  ]);
+
+  return {
+    notifications,
+    total,
+  };
 };
 
 export const getNotificationByIdService = async (
