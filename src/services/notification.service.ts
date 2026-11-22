@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import type { INotification } from "../models/notification.model.js";
 import Notification from "../models/notification.model.js";
 import AppError from "../utils/app-error.js";
+import notificationQueue from "../queues/notification.queue.js";
 
 type NotificationStatus =
   | "pending"
@@ -31,6 +32,10 @@ export const createNotificationService = async (
     message: input.message,
     status: "pending",
     attempts: 0,
+  });
+
+  await notificationQueue.add("send-notification", {
+    notificationId: notification._id.toString(),
   });
 
   return notification;
