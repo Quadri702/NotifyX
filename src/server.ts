@@ -3,6 +3,7 @@ import app from "./app.js";
 import connectDB from "./config/database.js";
 import { connectRedis } from "./config/redis.js";
 import "./workers/notification.worker.js";
+import "./config/firebase.js";
 
 const PORT = Number(process.env.PORT) || 3000;
 

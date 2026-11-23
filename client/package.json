@@ -1,0 +1,23 @@
+{
+  "name": "client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "vite": "^8.3.6"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "firebase": "^13.4.0"
+  },
+  "overrides": {
+    "@firebase/firestore": {},
+    "@grpc/grpc-js": "^1.14.7"
+  }
+}

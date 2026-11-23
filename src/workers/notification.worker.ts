@@ -3,6 +3,7 @@ import redisConnection from "../config/queue.js";
 import Notification from "../models/notification.model.js";
 import { sendEmailService } from "../services/email.service.js";
 import { sendSmsService } from "../services/sms.service.js";
+import { sendPushService } from "../services/push.service.js";
 
 const notificationWorker = new Worker(
   "notification-queue",
@@ -42,6 +43,18 @@ const notificationWorker = new Worker(
       });
 
       notification.providerMessageId = smsResult.sid;
+    } else if (notification.channel === "push") {
+      if (!notification.subject) {
+        throw new Error("Push notification title is required");
+      }
+
+      const pushResult = await sendPushService({
+        recipient: notification.recipient,
+        title: notification.subject,
+        message: notification.message,
+      });
+
+      notification.providerMessageId = pushResult;
     } else {
       throw new Error("Unsupported notification channel");
     }
