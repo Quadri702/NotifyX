@@ -2,6 +2,7 @@ import { Worker } from "bullmq";
 
 import redisConnection from "../config/queue.js";
 import Notification from "../models/notification.model.js";
+import { sendEmailService } from "../services/email.service.js";
 
 const notificationWorker = new Worker(
   "notification-queue",
@@ -18,10 +19,27 @@ const notificationWorker = new Worker(
     notification.attempts += 1;
     await notification.save();
 
-    console.log("Notification retrieved successfully");
-    console.log("Recipient:", notification.recipient);
-    console.log("Channel:", notification.channel);
-    console.log("Message:", notification.message);
+    if (notification.channel === "email") {
+      if (!notification.subject) {
+        throw new Error("Email subject is required");
+      }
+
+      const emailResult = await sendEmailService({
+        recipient: notification.recipient,
+        subject: notification.subject,
+        message: notification.message,
+      });
+
+      if (!emailResult) {
+        throw new Error("Resend did not return an email ID");
+      }
+
+      notification.providerMessageId = emailResult.id;
+    } else {
+      throw new Error(
+        `Unsupported notification channel: ${notification.channel}`,
+      );
+    }
 
     notification.status = "sent";
     await notification.save();

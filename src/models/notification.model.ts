@@ -17,6 +17,7 @@ export interface INotification {
   message: string;
   status: NotificationStatus;
   attempts: number;
+  providerMessageId?: string;
 }
 
 const notificationSchema = new Schema<INotification>(
@@ -60,6 +61,9 @@ const notificationSchema = new Schema<INotification>(
       type: Number,
       default: 0,
       min: 0,
+    },
+    providerMessageId: {
+      type: String,
     },
   },
   {
