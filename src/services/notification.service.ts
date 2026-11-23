@@ -34,9 +34,19 @@ export const createNotificationService = async (
     attempts: 0,
   });
 
-  await notificationQueue.add("send-notification", {
-    notificationId: notification._id.toString(),
-  });
+  await notificationQueue.add(
+    "send-notification",
+    {
+      notificationId: notification._id.toString(),
+    },
+    {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 1000,
+      },
+    },
+  );
 
   return notification;
 };
