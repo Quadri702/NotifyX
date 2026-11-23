@@ -1,8 +1,8 @@
 import { Worker } from "bullmq";
-
 import redisConnection from "../config/queue.js";
 import Notification from "../models/notification.model.js";
 import { sendEmailService } from "../services/email.service.js";
+import { sendSmsService } from "../services/sms.service.js";
 
 const notificationWorker = new Worker(
   "notification-queue",
@@ -31,14 +31,19 @@ const notificationWorker = new Worker(
       });
 
       if (!emailResult) {
-        throw new Error("Resend did not return an email ID");
+        throw new Error("Email provider returned no result");
       }
 
       notification.providerMessageId = emailResult.id;
+    } else if (notification.channel === "sms") {
+      const smsResult = await sendSmsService({
+        recipient: notification.recipient,
+        message: notification.message,
+      });
+
+      notification.providerMessageId = smsResult.sid;
     } else {
-      throw new Error(
-        `Unsupported notification channel: ${notification.channel}`,
-      );
+      throw new Error("Unsupported notification channel");
     }
 
     notification.status = "sent";
