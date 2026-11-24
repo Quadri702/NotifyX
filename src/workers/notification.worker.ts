@@ -1,4 +1,4 @@
-import { Worker } from "bullmq";
+import { UnrecoverableError, Worker } from "bullmq";
 import redisConnection from "../config/queue.js";
 import Notification from "../models/notification.model.js";
 import { sendEmailService } from "../services/email.service.js";
@@ -69,6 +69,19 @@ const notificationWorker = new Worker(
   },
   {
     connection: redisConnection,
+    settings: {
+      backoffStrategy: (attemptsMade, type) => {
+        if (type !== "custom") {
+          return -1;
+        }
+
+        const exponentialDelay = 1000 * 2 ** (attemptsMade - 1);
+
+        const jitteredDelay = exponentialDelay * (0.5 + Math.random() * 0.5);
+
+        return Math.floor(Math.min(jitteredDelay, 30000));
+      },
+    },
   },
 );
 
@@ -85,7 +98,10 @@ notificationWorker.on("failed", async (job, error) => {
 
   const { notificationId } = job.data;
 
-  if (job.attemptsMade >= (job.opts.attempts ?? 1)) {
+  if (
+    error instanceof UnrecoverableError ||
+    job.attemptsMade >= (job.opts.attempts ?? 1)
+  ) {
     await Notification.findByIdAndUpdate(notificationId, {
       status: "failed",
     });

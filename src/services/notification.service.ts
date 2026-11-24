@@ -40,9 +40,9 @@ export const createNotificationService = async (
       notificationId: notification._id.toString(),
     },
     {
-      attempts: 3,
+      attempts: 5,
       backoff: {
-        type: "exponential",
+        type: "custom",
         delay: 1000,
       },
     },
