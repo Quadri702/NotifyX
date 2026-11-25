@@ -38,6 +38,7 @@ export const createNotificationService = async (
     "send-notification",
     {
       notificationId: notification._id.toString(),
+      channel: notification.channel,
     },
     {
       attempts: 5,

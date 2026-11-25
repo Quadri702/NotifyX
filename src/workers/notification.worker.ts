@@ -4,6 +4,8 @@ import Notification from "../models/notification.model.js";
 import { sendEmailService } from "../services/email.service.js";
 import { sendSmsService } from "../services/sms.service.js";
 import { sendPushService } from "../services/push.service.js";
+import notificationDLQ from "../queues/notification-dlq.queue.js";
+import NotificationFailure from "../models/notification-failure.model.js";
 
 const notificationWorker = new Worker(
   "notification-queue",
@@ -96,14 +98,34 @@ notificationWorker.on("failed", async (job, error) => {
     return;
   }
 
-  const { notificationId } = job.data;
+  const { notificationId, channel } = job.data;
 
-  if (
-    error instanceof UnrecoverableError ||
-    job.attemptsMade >= (job.opts.attempts ?? 1)
-  ) {
+  const isPermanentFailure = error instanceof UnrecoverableError;
+
+  const attemptsExhausted = job.attemptsMade >= (job.opts.attempts ?? 1);
+
+  if (isPermanentFailure || attemptsExhausted) {
     await Notification.findByIdAndUpdate(notificationId, {
       status: "failed",
+    });
+
+    await notificationDLQ.add("failed-notification", {
+      originalJobId: job.id,
+      notificationId,
+      originalJobData: job.data,
+      channel,
+      failureReason: error.message,
+      attemptsMade: job.attemptsMade,
+      failedAt: new Date(),
+    });
+
+    await NotificationFailure.create({
+      notificationId,
+      originalJobId: job.id,
+      channel,
+      failureReason: error.message,
+      attemptsMade: job.attemptsMade,
+      failedAt: new Date(),
     });
   }
 });
