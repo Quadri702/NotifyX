@@ -5,6 +5,12 @@ import {
   getUserNotificationsService,
   getNotificationByIdService,
 } from "../services/notification.service.js";
+import {
+  reserveIdempotencyKeyService,
+  saveIdempotencyNotificationService,
+  completeIdempotencyKeyService,
+} from "../services/idempotency.service.js";
+import { generateRequestHash } from "../utils/request-hash.js";
 import AppError from "../utils/app-error.js";
 
 export const createNotification = async (
@@ -17,15 +23,103 @@ export const createNotification = async (
       throw new AppError("You are not authenticated", 401);
     }
 
+    const idempotencyKey = req.get("Idempotency-Key")?.trim();
+
+    if (!idempotencyKey) {
+      throw new AppError("Idempotency-Key header is required", 400);
+    }
+
+    if (idempotencyKey.length > 255) {
+      throw new AppError("Idempotency-Key must not exceed 255 characters", 400);
+    }
+
+    const userId = new Types.ObjectId(req.userId);
     const { recipient, channel, subject, message } = req.body;
 
+    const requestHash = generateRequestHash({
+      recipient,
+      channel,
+      subject: subject ?? null,
+      message,
+    });
+
+    const reservation = await reserveIdempotencyKeyService({
+      userId,
+      key: idempotencyKey,
+      requestHash,
+    });
+
+    if (reservation.outcome === "conflict") {
+      throw new AppError(
+        "This Idempotency-Key has already been used with a different request",
+        409,
+      );
+    }
+
+    if (reservation.outcome === "processing") {
+      if (!reservation.record.notificationId) {
+        throw new AppError(
+          "A request with this Idempotency-Key is already being processed",
+          409,
+        );
+      }
+
+      const existingNotification = await getNotificationByIdService(
+        reservation.record.notificationId.toString(),
+        userId,
+      );
+
+      await completeIdempotencyKeyService(reservation.record._id);
+
+      res.status(200).json({
+        status: "success",
+        message: "Original notification returned",
+        data: {
+          notification: existingNotification,
+        },
+      });
+
+      return;
+    }
+
+    if (reservation.outcome === "completed") {
+      if (!reservation.record.notificationId) {
+        throw new AppError(
+          "The original notification could not be retrieved",
+          500,
+        );
+      }
+
+      const existingNotification = await getNotificationByIdService(
+        reservation.record.notificationId.toString(),
+        userId,
+      );
+
+      res.status(200).json({
+        status: "success",
+        message: "Original notification returned",
+        data: {
+          notification: existingNotification,
+        },
+      });
+
+      return;
+    }
+
     const notification = await createNotificationService({
-      userId: new Types.ObjectId(req.userId),
+      userId,
       recipient,
       channel,
       subject,
       message,
     });
+
+    await saveIdempotencyNotificationService(
+      reservation.record._id,
+      notification._id,
+    );
+
+    await completeIdempotencyKeyService(reservation.record._id);
 
     res.status(201).json({
       status: "success",
@@ -64,6 +158,7 @@ export const getUserNotifications = async (
         400,
       );
     }
+
     let status:
       | "pending"
       | "processing"
@@ -108,6 +203,7 @@ export const getUserNotifications = async (
       status,
       channel,
     );
+
     const totalPages = Math.ceil(total / limit);
 
     res.status(200).json({
