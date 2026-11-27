@@ -1,8 +1,8 @@
-import { Types } from "mongoose";
+import mongoose, { Types } from "mongoose";
 import type { INotification } from "../models/notification.model.js";
 import Notification from "../models/notification.model.js";
+import OutboxEvent from "../models/outbox-event.model.js";
 import AppError from "../utils/app-error.js";
-import notificationQueue from "../queues/notification.queue.js";
 
 type NotificationStatus =
   | "pending"
@@ -24,32 +24,54 @@ interface CreateNotificationInput {
 export const createNotificationService = async (
   input: CreateNotificationInput,
 ) => {
-  const notification = await Notification.create({
-    userId: input.userId,
-    recipient: input.recipient,
-    channel: input.channel,
-    subject: input.subject,
-    message: input.message,
-    status: "pending",
-    attempts: 0,
-  });
+  const session = await mongoose.startSession();
 
-  await notificationQueue.add(
-    "send-notification",
-    {
-      notificationId: notification._id.toString(),
-      channel: notification.channel,
-    },
-    {
-      attempts: 5,
-      backoff: {
-        type: "custom",
-        delay: 1000,
-      },
-    },
-  );
+  try {
+    const notification = await session.withTransaction(async () => {
+      const [createdNotification] = await Notification.create(
+        [
+          {
+            userId: input.userId,
+            recipient: input.recipient,
+            channel: input.channel,
+            subject: input.subject,
+            message: input.message,
+            status: "pending",
+            attempts: 0,
+          },
+        ],
+        { session },
+      );
 
-  return notification;
+      if (!createdNotification) {
+        throw new AppError("Failed to create notification", 500);
+      }
+
+      await OutboxEvent.create(
+        [
+          {
+            eventType: "notification.created",
+            payload: {
+              notificationId: createdNotification._id,
+              channel: createdNotification.channel,
+            },
+            status: "pending",
+          },
+        ],
+        { session },
+      );
+
+      return createdNotification;
+    });
+
+    if (!notification) {
+      throw new AppError("Notification transaction failed", 500);
+    }
+
+    return notification;
+  } finally {
+    await session.endSession();
+  }
 };
 
 export const getUserNotificationsService = async (
