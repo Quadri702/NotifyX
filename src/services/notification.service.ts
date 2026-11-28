@@ -3,6 +3,7 @@ import type { INotification } from "../models/notification.model.js";
 import Notification from "../models/notification.model.js";
 import OutboxEvent from "../models/outbox-event.model.js";
 import AppError from "../utils/app-error.js";
+import User from "../models/user.model.js";
 
 type NotificationStatus =
   | "pending"
@@ -20,6 +21,23 @@ interface CreateNotificationInput {
   subject?: string;
   message: string;
 }
+
+export const checkNotificationPreferenceService = async (
+  userId: Types.ObjectId,
+  channel: NotificationChannel,
+): Promise<void> => {
+  const user = await User.findById(userId).select("preferences");
+
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  const preferenceKey = channel === "in-app" ? "inApp" : channel;
+
+  if (!user.preferences[preferenceKey]) {
+    throw new AppError(`You have disabled ${channel} notifications`, 403);
+  }
+};
 
 export const createNotificationService = async (
   input: CreateNotificationInput,

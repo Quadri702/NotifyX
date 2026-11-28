@@ -4,6 +4,7 @@ import {
   createNotificationService,
   getUserNotificationsService,
   getNotificationByIdService,
+  checkNotificationPreferenceService,
 } from "../services/notification.service.js";
 import {
   reserveIdempotencyKeyService,
@@ -35,6 +36,8 @@ export const createNotification = async (
 
     const userId = new Types.ObjectId(req.userId);
     const { recipient, channel, subject, message } = req.body;
+
+    await checkNotificationPreferenceService(userId, channel);
 
     const requestHash = generateRequestHash({
       recipient,

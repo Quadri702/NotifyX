@@ -1,12 +1,47 @@
 import { Schema, model } from "mongoose";
 
+interface INotificationPreferences {
+  email: boolean;
+  sms: boolean;
+  push: boolean;
+  inApp: boolean;
+}
+
 interface IUser {
   name: string;
   email: string;
   passwordHash: string;
   role: "user" | "admin";
   isActive: boolean;
+  preferences: INotificationPreferences;
 }
+
+const notificationPreferencesSchema = new Schema<INotificationPreferences>(
+  {
+    email: {
+      type: Boolean,
+      default: true,
+    },
+
+    sms: {
+      type: Boolean,
+      default: true,
+    },
+
+    push: {
+      type: Boolean,
+      default: true,
+    },
+
+    inApp: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  {
+    _id: false,
+  },
+);
 
 const userSchema = new Schema<IUser>(
   {
@@ -38,6 +73,11 @@ const userSchema = new Schema<IUser>(
     isActive: {
       type: Boolean,
       default: true,
+    },
+
+    preferences: {
+      type: notificationPreferencesSchema,
+      default: () => ({}),
     },
   },
   {
