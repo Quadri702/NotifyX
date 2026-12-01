@@ -5,6 +5,7 @@ interface IOutboxEvent {
   payload: {
     notificationId: Types.ObjectId;
     channel: "email" | "sms" | "push" | "in-app";
+    scheduledAt?: Date;
   };
   status: "pending" | "processing" | "published";
   publishedAt?: Date;
@@ -28,6 +29,9 @@ const outboxEventSchema = new Schema<IOutboxEvent>(
         type: String,
         enum: ["email", "sms", "push", "in-app"],
         required: true,
+      },
+      scheduledAt: {
+        type: Date,
       },
     },
     status: {

@@ -35,7 +35,33 @@ export const createNotification = async (
     }
 
     const userId = new Types.ObjectId(req.userId);
-    const { recipient, channel, subject, message } = req.body;
+    const { recipient, channel, subject, message, scheduledAt } = req.body;
+
+    let scheduledAtDate: Date | undefined;
+
+    if (scheduledAt !== undefined) {
+      if (
+        typeof scheduledAt !== "string" ||
+        !/(Z|[+-]\d{2}:\d{2})$/i.test(scheduledAt)
+      ) {
+        throw new AppError(
+          "scheduledAt must be a valid date string with an explicit timezone",
+          400,
+        );
+      }
+
+      const parsedDate = new Date(scheduledAt);
+
+      if (Number.isNaN(parsedDate.getTime())) {
+        throw new AppError("scheduledAt must be a valid date", 400);
+      }
+
+      if (parsedDate.getTime() <= Date.now()) {
+        throw new AppError("scheduledAt must be in the future", 400);
+      }
+
+      scheduledAtDate = parsedDate;
+    }
 
     await checkNotificationPreferenceService(userId, channel);
 
@@ -44,6 +70,7 @@ export const createNotification = async (
       channel,
       subject: subject ?? null,
       message,
+      scheduledAt: scheduledAtDate?.toISOString() ?? null,
     });
 
     const reservation = await reserveIdempotencyKeyService({
@@ -115,6 +142,7 @@ export const createNotification = async (
       channel,
       subject,
       message,
+      scheduledAt: scheduledAtDate,
     });
 
     await saveIdempotencyNotificationService(

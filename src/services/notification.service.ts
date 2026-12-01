@@ -20,6 +20,7 @@ interface CreateNotificationInput {
   channel: NotificationChannel;
   subject?: string;
   message: string;
+  scheduledAt?: Date;
 }
 
 export const checkNotificationPreferenceService = async (
@@ -56,6 +57,7 @@ export const createNotificationService = async (
             message: input.message,
             status: "pending",
             attempts: 0,
+            scheduledAt: input.scheduledAt,
           },
         ],
         { session },
@@ -72,6 +74,7 @@ export const createNotificationService = async (
             payload: {
               notificationId: createdNotification._id,
               channel: createdNotification.channel,
+              scheduledAt: createdNotification.scheduledAt,
             },
             status: "pending",
           },

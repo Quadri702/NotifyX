@@ -57,6 +57,12 @@ const processOutboxEvents = async () => {
 
       claimedEventId = claimedEvent._id;
 
+      const scheduledAt = claimedEvent.payload.scheduledAt;
+
+      const delay = scheduledAt
+        ? Math.max(0, scheduledAt.getTime() - Date.now())
+        : 0;
+
       await notificationQueue.add(
         "send-notification",
         {
@@ -65,6 +71,7 @@ const processOutboxEvents = async () => {
         },
         {
           jobId: claimedEvent._id.toString(),
+          delay,
           attempts: 5,
           backoff: {
             type: "custom",
