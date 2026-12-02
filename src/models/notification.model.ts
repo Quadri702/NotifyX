@@ -19,6 +19,8 @@ export interface INotification {
   attempts: number;
   providerMessageId?: string;
   scheduledAt?: Date;
+  isRead: boolean;
+  readAt?: Date;
 }
 
 const notificationSchema = new Schema<INotification>(
@@ -69,6 +71,15 @@ const notificationSchema = new Schema<INotification>(
     },
 
     scheduledAt: {
+      type: Date,
+    },
+
+    isRead: {
+      type: Boolean,
+      default: false,
+    },
+
+    readAt: {
       type: Date,
     },
   },

@@ -5,6 +5,9 @@ import {
   getUserNotificationsService,
   getNotificationByIdService,
   checkNotificationPreferenceService,
+  getInAppNotificationsService,
+  getUnreadInAppNotificationCountService,
+  markInAppNotificationAsReadService,
 } from "../services/notification.service.js";
 import {
   reserveIdempotencyKeyService,
@@ -278,6 +281,125 @@ export const getNotificationById = async (
 
     res.status(200).json({
       status: "success",
+      data: {
+        notification,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getInAppNotifications = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.userId) {
+      throw new AppError("You are not authenticated", 401);
+    }
+
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
+
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    ) {
+      throw new AppError(
+        "Page must be a positive integer and limit must be between 1 and 100",
+        400,
+      );
+    }
+
+    let isRead: boolean | undefined;
+
+    if (req.query.isRead !== undefined) {
+      if (req.query.isRead !== "true" && req.query.isRead !== "false") {
+        throw new AppError("isRead must be true or false", 400);
+      }
+
+      isRead = req.query.isRead === "true";
+    }
+
+    const { notifications, total } = await getInAppNotificationsService(
+      new Types.ObjectId(req.userId),
+      page,
+      limit,
+      isRead,
+    );
+
+    res.status(200).json({
+      status: "success",
+      results: notifications.length,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+      data: {
+        notifications,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getUnreadInAppNotificationCount = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.userId) {
+      throw new AppError("You are not authenticated", 401);
+    }
+
+    const count = await getUnreadInAppNotificationCountService(
+      new Types.ObjectId(req.userId),
+    );
+
+    res.status(200).json({
+      status: "success",
+      data: {
+        unreadCount: count,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const markInAppNotificationAsRead = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.userId) {
+      throw new AppError("You are not authenticated", 401);
+    }
+
+    const notificationId = req.params.id;
+
+    if (typeof notificationId !== "string") {
+      throw new AppError("Invalid notification ID", 400);
+    }
+
+    const notification = await markInAppNotificationAsReadService(
+      notificationId,
+      new Types.ObjectId(req.userId),
+    );
+
+    res.status(200).json({
+      status: "success",
+      message: "In-app notification marked as read",
       data: {
         notification,
       },

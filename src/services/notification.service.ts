@@ -141,3 +141,67 @@ export const getNotificationByIdService = async (
 
   return notification;
 };
+
+export const getInAppNotificationsService = async (
+  userId: Types.ObjectId,
+  page: number,
+  limit: number,
+  isRead?: boolean,
+) => {
+  const skip = (page - 1) * limit;
+
+  const filter = {
+    userId,
+    channel: "in-app" as const,
+    ...(isRead !== undefined && { isRead }),
+  };
+
+  const [notifications, total] = await Promise.all([
+    Notification.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+
+    Notification.countDocuments(filter),
+  ]);
+
+  return {
+    notifications,
+    total,
+  };
+};
+
+export const getUnreadInAppNotificationCountService = async (
+  userId: Types.ObjectId,
+) => {
+  return Notification.countDocuments({
+    userId,
+    channel: "in-app",
+    isRead: { $ne: true },
+  });
+};
+
+export const markInAppNotificationAsReadService = async (
+  notificationId: string,
+  userId: Types.ObjectId,
+) => {
+  if (!Types.ObjectId.isValid(notificationId)) {
+    throw new AppError("Invalid notification ID", 400);
+  }
+
+  const notification = await Notification.findOne({
+    _id: notificationId,
+    userId,
+    channel: "in-app",
+  });
+
+  if (!notification) {
+    throw new AppError("In-app notification not found", 404);
+  }
+
+  if (!notification.isRead) {
+    notification.isRead = true;
+    notification.readAt = new Date();
+
+    await notification.save();
+  }
+
+  return notification;
+};

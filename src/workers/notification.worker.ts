@@ -22,7 +22,11 @@ const notificationWorker = new Worker(
     notification.attempts += 1;
     await notification.save();
 
-    if (notification.channel === "email") {
+    if (notification.channel === "in-app") {
+      notification.isRead = false;
+      notification.readAt = undefined;
+      notification.status = "delivered";
+    } else if (notification.channel === "email") {
       if (!notification.subject) {
         throw new Error("Email subject is required");
       }
@@ -38,6 +42,7 @@ const notificationWorker = new Worker(
       }
 
       notification.providerMessageId = emailResult.id;
+      notification.status = "sent";
     } else if (notification.channel === "sms") {
       const smsResult = await sendSmsService({
         recipient: notification.recipient,
@@ -45,6 +50,7 @@ const notificationWorker = new Worker(
       });
 
       notification.providerMessageId = smsResult.sid;
+      notification.status = "sent";
     } else if (notification.channel === "push") {
       if (!notification.subject) {
         throw new Error("Push notification title is required");
@@ -57,11 +63,11 @@ const notificationWorker = new Worker(
       });
 
       notification.providerMessageId = pushResult;
+      notification.status = "sent";
     } else {
-      throw new Error("Unsupported notification channel");
+      throw new UnrecoverableError("Unsupported notification channel");
     }
 
-    notification.status = "sent";
     await notification.save();
 
     return {
