@@ -6,6 +6,7 @@ import { sendSmsService } from "../services/sms.service.js";
 import { sendPushService } from "../services/push.service.js";
 import notificationDLQ from "../queues/notification-dlq.queue.js";
 import NotificationFailure from "../models/notification-failure.model.js";
+import { redisPublisher } from "../config/redis.js";
 
 const notificationWorker = new Worker(
   "notification-queue",
@@ -69,6 +70,23 @@ const notificationWorker = new Worker(
     }
 
     await notification.save();
+
+    if (notification.channel === "in-app") {
+      const userId = notification.userId.toString();
+
+      const subscriberCount = await redisPublisher.publish(
+        "notifyx:notifications",
+        JSON.stringify({
+          userId,
+          notification: notification.toObject(),
+        }),
+      );
+
+      console.log("Real-time notification published:", {
+        userId,
+        subscriberCount,
+      });
+    }
 
     return {
       success: true,
