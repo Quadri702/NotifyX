@@ -205,3 +205,103 @@ export const markInAppNotificationAsReadService = async (
 
   return notification;
 };
+
+export const getNotificationAnalyticsService = async (
+  userId: Types.ObjectId,
+  startDate?: Date,
+  endDate?: Date,
+) => {
+  const match: {
+    userId: Types.ObjectId;
+    createdAt?: {
+      $gte?: Date;
+      $lte?: Date;
+    };
+  } = {
+    userId,
+  };
+
+  if (startDate || endDate) {
+    match.createdAt = {};
+
+    if (startDate) {
+      match.createdAt.$gte = startDate;
+    }
+
+    if (endDate) {
+      match.createdAt.$lte = endDate;
+    }
+  }
+
+  const [overview] = await Notification.aggregate([
+    {
+      $match: match,
+    },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        sent: {
+          $sum: { $cond: [{ $eq: ["$status", "sent"] }, 1, 0] },
+        },
+        delivered: {
+          $sum: { $cond: [{ $eq: ["$status", "delivered"] }, 1, 0] },
+        },
+        failed: {
+          $sum: { $cond: [{ $eq: ["$status", "failed"] }, 1, 0] },
+        },
+        pending: {
+          $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] },
+        },
+        processing: {
+          $sum: { $cond: [{ $eq: ["$status", "processing"] }, 1, 0] },
+        },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        total: 1,
+        sent: 1,
+        delivered: 1,
+        successful: { $add: ["$sent", "$delivered"] },
+        failed: 1,
+        pending: 1,
+        processing: 1,
+        successRate: {
+          $cond: [
+            { $gt: ["$total", 0] },
+            {
+              $multiply: [
+                { $divide: [{ $add: ["$sent", "$delivered"] }, "$total"] },
+                100,
+              ],
+            },
+            0,
+          ],
+        },
+        failureRate: {
+          $cond: [
+            { $gt: ["$total", 0] },
+            { $multiply: [{ $divide: ["$failed", "$total"] }, 100] },
+            0,
+          ],
+        },
+      },
+    },
+  ]);
+
+  return (
+    overview ?? {
+      total: 0,
+      sent: 0,
+      delivered: 0,
+      successful: 0,
+      failed: 0,
+      pending: 0,
+      processing: 0,
+      successRate: 0,
+      failureRate: 0,
+    }
+  );
+};

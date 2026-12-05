@@ -8,6 +8,7 @@ import {
   getInAppNotificationsService,
   getUnreadInAppNotificationCountService,
   markInAppNotificationAsReadService,
+  getNotificationAnalyticsService,
 } from "../services/notification.service.js";
 import {
   reserveIdempotencyKeyService,
@@ -402,6 +403,76 @@ export const markInAppNotificationAsRead = async (
       message: "In-app notification marked as read",
       data: {
         notification,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getNotificationAnalytics = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.userId) {
+      throw new AppError("You are not authenticated", 401);
+    }
+
+    let startDate: Date | undefined;
+    let endDate: Date | undefined;
+
+    if (req.query.startDate !== undefined) {
+      if (
+        typeof req.query.startDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(req.query.startDate)
+      ) {
+        throw new AppError("startDate must use YYYY-MM-DD format", 400);
+      }
+
+      startDate = new Date(`${req.query.startDate}T00:00:00.000Z`);
+
+      if (
+        Number.isNaN(startDate.getTime()) ||
+        startDate.toISOString().slice(0, 10) !== req.query.startDate
+      ) {
+        throw new AppError("Invalid startDate", 400);
+      }
+    }
+
+    if (req.query.endDate !== undefined) {
+      if (
+        typeof req.query.endDate !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(req.query.endDate)
+      ) {
+        throw new AppError("endDate must use YYYY-MM-DD format", 400);
+      }
+
+      endDate = new Date(`${req.query.endDate}T23:59:59.999Z`);
+
+      if (
+        Number.isNaN(endDate.getTime()) ||
+        endDate.toISOString().slice(0, 10) !== req.query.endDate
+      ) {
+        throw new AppError("Invalid endDate", 400);
+      }
+    }
+
+    if (startDate && endDate && startDate > endDate) {
+      throw new AppError("startDate cannot be after endDate", 400);
+    }
+
+    const analytics = await getNotificationAnalyticsService(
+      new Types.ObjectId(req.userId),
+      startDate,
+      endDate,
+    );
+
+    res.status(200).json({
+      status: "success",
+      data: {
+        analytics,
       },
     });
   } catch (error) {
