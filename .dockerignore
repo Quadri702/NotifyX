@@ -1,0 +1,12 @@
+
+node_modules
+dist
+.git
+.env
+.env.*
+credentials
+logs
+client
+tests
+coverage
+*.log
